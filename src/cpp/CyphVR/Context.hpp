@@ -8,6 +8,11 @@
 
 namespace cvr
 {
+using xr::operator|;
+using xr::operator&;
+using xr::operator^;
+using xr::operator~;
+
 class Context final
 {
 	class PrivateKey
@@ -75,6 +80,11 @@ private:
 
 	void checkCapabilitySupport();
 };
+
+inline Context::Capabilities operator|(Context::Capability bit0, Context::Capability bit1)
+{
+	return Context::Capabilities{bit0} | bit1;
+}
 }
 
 // NOLINTBEGIN(readability-identifier-naming)
