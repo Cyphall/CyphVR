@@ -179,7 +179,7 @@ void cvr::Swapchain::createSwapchain()
 	swapchain_info.createFlags = {};
 	swapchain_info.usageFlags = m_desc.usages | xr::SwapchainUsageFlagBits::MutableFormat;
 	swapchain_info.format = static_cast<int64_t>(m_desc.format);
-	swapchain_info.sampleCount = 1;
+	swapchain_info.sampleCount = static_cast<uint32_t>(m_desc.samples);
 	swapchain_info.width = m_desc.extent.x;
 	swapchain_info.height = m_desc.extent.y;
 	swapchain_info.faceCount = 1;

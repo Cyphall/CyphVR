@@ -26,6 +26,8 @@ public:
 		glm::uvec2 extent CVR_REQUIRED;
 		/// Required.
 		xr::SwapchainUsageFlags usages CVR_REQUIRED;
+		/// Optional. Default: 1.
+		vk::SampleCountFlagBits samples{vk::SampleCountFlagBits::e1};
 	};
 
 	[[nodiscard]]
