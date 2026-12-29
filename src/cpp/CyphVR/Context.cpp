@@ -1,0 +1,127 @@
+// clang-format off
+#include <vulkan/vulkan.hpp>
+// ReSharper disable once CppUnusedIncludeDirective
+#include <openxr/openxr_platform.h>
+// clang-format on
+
+#include "Context.hpp"
+
+#include <CyphVR/Utils.hpp>
+
+#include <magic_enum/magic_enum.hpp>
+#include <unordered_set>
+#include <utility>
+
+extern "C" XRAPI_ATTR XrResult XRAPI_CALL xrGetInstanceProcAddr(
+	XrInstance instance,
+	const char* name,
+	PFN_xrVoidFunction* function
+);
+
+cvr::ContextPtr cvr::Context::create(Desc&& desc)
+{
+	return std::make_shared<Context>(PrivateKey{}, std::move(desc));
+}
+
+cvr::Context::Context(PrivateKey, Desc&& desc):
+	m_desc{std::move(desc)},
+	m_dispatcher{nullptr, &xrGetInstanceProcAddr}
+{
+	checkCapabilitySupport();
+}
+
+const cvr::Context::Desc& cvr::Context::getDesc() const
+{
+	return m_desc;
+}
+
+xr::DispatchLoaderDynamic& cvr::Context::getDispatcher() const
+{
+	return m_dispatcher;
+}
+
+cvr::Context::Capabilities cvr::Context::getCapabilities() const
+{
+	return m_capabilities;
+}
+
+bool cvr::Context::supportsCustomCapability(const CapabilityDesc& cap_desc) const
+{
+	// If core is not supported, nothing is considered supported
+	if (!(m_capabilities & Capability::eCore))
+	{
+		return false;
+	}
+
+	return supportsCapabilityDesc(cap_desc);
+}
+
+std::vector<std::string> cvr::Context::getAvailableLayers() const
+{
+	std::vector<std::string> available_layers;
+	for (const auto& props : xr::enumerateApiLayerPropertiesToVector(m_dispatcher))
+	{
+		available_layers.emplace_back(props.layerName);
+	}
+	return available_layers;
+}
+
+boost::optional<const cvr::Context::CapabilityDesc&> cvr::Context::getCapabilityDesc(Capability capability)
+{
+	static const CapabilityDesc CORE{
+		{
+			XR_EXT_DEBUG_UTILS_EXTENSION_NAME,
+			XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
+		}
+	};
+
+	static const CapabilityDesc LOCAL_FLOOR{
+		{
+			XR_EXT_LOCAL_FLOOR_EXTENSION_NAME,
+		}
+	};
+
+	switch (capability)
+	{
+	case Capability::eCore: return CORE;
+	case Capability::eLocalFloor: return LOCAL_FLOOR;
+	default: std::unreachable();
+	}
+}
+
+bool cvr::Context::supportsCapabilityDesc(const CapabilityDesc& cap_desc) const
+{
+	std::unordered_set<std::string, StringHash, StringEqualTo> supported_extensions;
+	for (const auto& props : xr::enumerateInstanceExtensionPropertiesToVector(nullptr, m_dispatcher))
+	{
+		supported_extensions.emplace(props.extensionName);
+	}
+
+	for (const auto& required_extension : cap_desc.extensions)
+	{
+		if (!supported_extensions.contains(required_extension))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+void cvr::Context::checkCapabilitySupport()
+{
+	for (Capability capability : magic_enum::enum_values<Capability>())
+	{
+		boost::optional<const CapabilityDesc&> cap_desc = getCapabilityDesc(capability);
+		if (cap_desc && supportsCapabilityDesc(*cap_desc))
+		{
+			m_capabilities |= capability;
+		}
+	}
+
+	// If core is not supported, nothing is considered supported
+	if (!(m_capabilities & Capability::eCore))
+	{
+		m_capabilities = {};
+	}
+}

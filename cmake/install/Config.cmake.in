@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(CyphGPU)
+find_dependency(OpenXR)
+
+include("${CMAKE_CURRENT_LIST_DIR}/CyphVRTargets.cmake")
+
+check_required_components(CyphVR)

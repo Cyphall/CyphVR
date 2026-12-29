@@ -1,0 +1,38 @@
+{
+	"$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+	"name": "cyphvr",
+	"version": "1.0.0",
+	"description": "An experimental VR addon for CyphGPU.",
+	"homepage": "https://github.com/Cyphall/CyphVR",
+	"license": "MIT",
+	"dependencies": [
+		"cyphgpu",
+		"openxr-sdk"
+	],
+	"features": {
+		"sample": {
+			"description": "Enable sample",
+			"dependencies": [
+				"boost-scope",
+				"stb"
+			]
+		},
+		"tracy": {
+			"description": "Enable Tracy integration",
+			"dependencies": [
+				{
+					"name": "cyphgpu",
+					"features": [
+						"tracy"
+					]
+				}
+			]
+		}
+	},
+	"overrides": [
+		{
+			"name": "kubazip",
+			"version": "0.3.15#1"
+		}
+	]
+}

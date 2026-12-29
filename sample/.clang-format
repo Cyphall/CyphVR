@@ -1,0 +1,6 @@
+BasedOnStyle: InheritParentConfig
+IncludeCategories:
+  - Regex: '<CyphVR_sample/.*>'
+    Priority: 1
+  - Regex: '<.*>'
+    Priority: 2
