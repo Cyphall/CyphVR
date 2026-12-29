@@ -129,8 +129,8 @@ void cvr::Device::getSystem()
 void cvr::Device::validateVulkanVersion()
 {
 	xr::Version vulkan_version{
-		vk::versionMajor(cgpu::Context::VULKAN_API_VERSION),
-		vk::versionMinor(cgpu::Context::VULKAN_API_VERSION),
+		static_cast<uint16_t>(vk::versionMajor(cgpu::Context::VULKAN_API_VERSION)),
+		static_cast<uint16_t>(vk::versionMinor(cgpu::Context::VULKAN_API_VERSION)),
 		0
 	};
 
