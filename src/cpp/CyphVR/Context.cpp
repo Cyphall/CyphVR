@@ -13,6 +13,39 @@
 #include <unordered_set>
 #include <utility>
 
+namespace
+{
+std::vector<xr::ExtensionProperties> enumerateInstanceExtensionPropertiesToVector(const char* layer_name, xr::DispatchLoaderDynamic& dispatcher)
+{
+	std::vector<xr::ExtensionProperties> properties;
+	uint32_t property_count_output = 0;
+	uint32_t property_capacity_input = 0;
+
+	xr::Result result = xr::enumerateInstanceExtensionProperties(layer_name, property_capacity_input, property_count_output, nullptr, dispatcher);
+	if (!xr::succeeded(result))
+	{
+		xr::exceptions::throwResultException(result, OPENXR_HPP_NAMESPACE_STRING "::enumerateInstanceExtensionProperties");
+	}
+
+	do
+	{
+		properties.resize(property_count_output);
+		property_capacity_input = static_cast<uint32_t>(properties.size());
+		result = xr::enumerateInstanceExtensionProperties(layer_name, property_capacity_input, property_count_output, properties.data(), dispatcher);
+	}
+	while (result == xr::Result::ErrorSizeInsufficient);
+
+	if (!xr::succeeded(result))
+	{
+		xr::exceptions::throwResultException(result, OPENXR_HPP_NAMESPACE_STRING "::enumerateInstanceExtensionProperties");
+	}
+
+	properties.resize(property_count_output);
+
+	return properties;
+}
+}
+
 extern "C" XRAPI_ATTR XrResult XRAPI_CALL xrGetInstanceProcAddr(
 	XrInstance instance,
 	const char* name,
@@ -101,7 +134,7 @@ boost::optional<const cvr::Context::CapabilityDesc&> cvr::Context::getCapability
 bool cvr::Context::supportsCapabilityDesc(const CapabilityDesc& cap_desc) const
 {
 	std::unordered_set<std::string, StringHash, StringEqualTo> supported_extensions;
-	for (const auto& props : xr::enumerateInstanceExtensionPropertiesToVector(nullptr, m_dispatcher))
+	for (const auto& props : ::enumerateInstanceExtensionPropertiesToVector(nullptr, m_dispatcher))
 	{
 		supported_extensions.emplace(props.extensionName);
 	}
