@@ -121,8 +121,10 @@ void uploadResources(
 					.name = "Texture",
 					.format = vk::Format::eR8G8B8A8Srgb,
 					.extent = {width, height, 1},
-					.usages = vk::ImageUsageFlagBits2KHR::eTransferDst |
+					.usages = vk::ImageUsageFlagBits2KHR::eTransferSrc |
+					          vk::ImageUsageFlagBits2KHR::eTransferDst |
 					          vk::ImageUsageFlagBits2KHR::eSampled,
+					.levels = cgpu::calcImageMaxLevelCount({width, height, 1}),
 				}
 			);
 
@@ -144,6 +146,21 @@ void uploadResources(
 				.src_buffer = staging_buffer,
 				.dst_image = texture,
 			});
+
+			for (uint32_t i = 1; i < texture->getDesc().levels; i++)
+			{
+				cmd_rec.blit({
+					.src_image = texture,
+					.dst_image = texture,
+					.filter = vk::Filter::eLinear,
+					.ranges = {{
+						{
+							.src = {.level = i - 1},
+							.dst = {.level = i - 0},
+						},
+					}},
+				});
+			}
 
 			cmd_rec.makeImmutableAfterSubmit(texture);
 		}
@@ -340,8 +357,10 @@ int main()
 		{
 			.min_filter = vk::Filter::eLinear,
 			.mag_filter = vk::Filter::eLinear,
+			.mipmap_mode = vk::SamplerMipmapMode::eLinear,
 			.wrapping_u = vk::SamplerAddressMode::eClampToEdge,
 			.wrapping_v = vk::SamplerAddressMode::eClampToEdge,
+			.anisotropy = 16.0f,
 		}
 	);
 
