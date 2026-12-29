@@ -1,7 +1,8 @@
 // clang-format off
+// ReSharper disable CppUnusedIncludeDirective
 #include <vulkan/vulkan.hpp>
-// ReSharper disable once CppUnusedIncludeDirective
 #include <openxr/openxr_platform.h>
+// ReSharper restore CppUnusedIncludeDirective
 // clang-format on
 
 #include "Device.hpp"
