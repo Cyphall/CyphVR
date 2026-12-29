@@ -31,7 +31,11 @@ vcpkg_cmake_configure(
 
 vcpkg_cmake_install()
 vcpkg_copy_pdbs()
-vcpkg_cmake_config_fixup(CONFIG_PATH cmake)
+if(VCPKG_TARGET_IS_WINDOWS)
+	vcpkg_cmake_config_fixup(CONFIG_PATH "cmake")
+else()
+	vcpkg_cmake_config_fixup(CONFIG_PATH "lib/cmake/openxr")
+endif()
 
 vcpkg_execute_required_process(
 	COMMAND "${CMAKE_COMMAND}" -E env "OPENXR_REPO=${SOURCE_PATH_SDK}" -- "${PYTHON3}" "${SOURCE_PATH_HPP}/scripts/hpp_genxr.py" -quiet -registry "${SOURCE_PATH_SDK}/specification/registry/xr.xml" -o "${CURRENT_PACKAGES_DIR}/include/openxr"
