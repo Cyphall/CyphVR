@@ -181,11 +181,11 @@ glm::mat4 xrPoseToViewMatrix(const xr::Posef& pose)
 	return glm::affineInverse(eyeToWorld);
 }
 
+constexpr float FUCKINGWIN32HEADER_NEAR = 0.1f;
+constexpr float FUCKINGWIN32HEADER_FAR = 100.0f;
+
 glm::mat4 xrFovToProjectionMatrix(const xr::Fovf& fov)
 {
-	constexpr float FUCKINGWIN32HEADER_NEAR = 0.1f;
-	constexpr float FUCKINGWIN32HEADER_FAR = 100.0f;
-
 	float l = FUCKINGWIN32HEADER_NEAR * std::tan(fov.angleLeft);
 	float r = FUCKINGWIN32HEADER_NEAR * std::tan(fov.angleRight);
 	float b = FUCKINGWIN32HEADER_NEAR * std::tan(fov.angleDown);
@@ -212,7 +212,10 @@ int main()
 	}
 	while (true);
 
-	if (!((*vr_context)->getCapabilities() & cvr::Context::Capability::eCore))
+	auto vr_context_caps =
+		cvr::Context::Capability::eCore |
+		cvr::Context::Capability::eCompositionLayerDepth;
+	if (((*vr_context)->getCapabilities() & vr_context_caps) != vr_context_caps)
 	{
 		spdlog::error("VR context is not compatible.");
 		return 1;
@@ -268,7 +271,9 @@ int main()
 		.shader_bundles = {&shaders},
 	});
 
-	if (!(gpu_context->getCapabilities() & cgpu::Context::Capability::eCore))
+	auto gpu_context_caps =
+		cgpu::Context::Capability::eCore;
+	if ((gpu_context->getCapabilities() & gpu_context_caps) != gpu_context_caps)
 	{
 		spdlog::error("GPU context is not compatible.");
 		return 1;
@@ -287,7 +292,9 @@ int main()
 	// Select GPU device
 	cgpu::DevicePtr gpu_device = (*vr_device)->getRequiredCGPUDevice(gpu_context_session);
 
-	if (!(gpu_device->getCapabilities() & cgpu::Device::Capability::eCore))
+	auto gpu_device_caps =
+		cgpu::Device::Capability::eCore;
+	if ((gpu_device->getCapabilities() & gpu_device_caps) != gpu_device_caps)
 	{
 		spdlog::error("Required VR device is not compatible.");
 		return 1;
@@ -320,21 +327,19 @@ int main()
 	);
 
 	// Select VR swapchain format
-	auto vr_swapchain_format = vr_device_session->selectBestSwapchainFormat({{
-		vk::Format::eR8G8B8A8Srgb,
-	}});
-
-	if (!vr_swapchain_format)
+	auto vr_swapchain_color_format = vr_device_session->selectBestSwapchainFormat({{vk::Format::eR8G8B8A8Srgb}});
+	auto vr_swapchain_depth_format = vr_device_session->selectBestSwapchainFormat({{vk::Format::eD32Sfloat}});
+	if (!vr_swapchain_color_format || !vr_swapchain_depth_format)
 	{
 		spdlog::error("Could not find a suitable swapchain format.");
 		return 1;
 	}
 
-	// Create VR swapchain
-	cvr::SwapchainPtr vr_swapchain = cvr::Swapchain::create(
+	// Create VR color swapchain
+	cvr::SwapchainPtr vr_color_swapchain = cvr::Swapchain::create(
 		vr_device_session,
 		{
-			.format = *vr_swapchain_format,
+			.format = *vr_swapchain_color_format,
 			.extent = {
 				(*vr_device)->getViewConfigViews().front().recommendedImageRectWidth,
 				(*vr_device)->getViewConfigViews().front().recommendedImageRectHeight,
@@ -343,16 +348,13 @@ int main()
 		}
 	);
 
-	// Create depth image
-
-	auto depth_image = cgpu::Image::create(
-		gpu_device_session,
+	// Create VR depth swapchain
+	cvr::SwapchainPtr vr_depth_swapchain = cvr::Swapchain::create(
+		vr_device_session,
 		{
-			.name = "Depth image",
-			.format = vk::Format::eD32Sfloat,
-			.extent = {vr_swapchain->getDesc().extent, 1},
-			.usages = vk::ImageUsageFlagBits2KHR::eDepthStencilAttachment,
-			.layers = 2,
+			.format = *vr_swapchain_depth_format,
+			.extent = vr_color_swapchain->getDesc().extent,
+			.usages = xr::SwapchainUsageFlagBits::DepthStencilAttachment,
 		}
 	);
 
@@ -518,13 +520,14 @@ int main()
 				vr_device_session->getHandle().beginFrame(begin_info, vr_device_session->getDispatcher());
 			}
 
-			struct RenderLayer
+			struct ILayer
 			{
-				std::vector<xr::CompositionLayerProjectionView> views;
-				xr::CompositionLayerProjection layer;
+				virtual ~ILayer() = default;
+
+				virtual const xr::CompositionLayerBaseHeader* get() const = 0;
 			};
 
-			std::optional<RenderLayer> render_layer;
+			std::vector<std::unique_ptr<ILayer>> layers;
 			if (frame_state.shouldRender)
 			{
 				std::vector<xr::View> views;
@@ -545,7 +548,8 @@ int main()
 
 				if (view_valid)
 				{
-					auto image = vr_swapchain->acquireImage();
+					auto color_image = vr_color_swapchain->acquireImage();
+					auto depth_image = vr_depth_swapchain->acquireImage();
 
 					{
 						cgpu::CommandRecorder cmd_rec = cmd_ctx.createRecorder(vr_device_session->getGPUQueue());
@@ -554,8 +558,8 @@ int main()
 							.layer_mode = cgpu::CommandRecorder::GraphicsPassParams::MultiviewMask{0b11},
 							.color_attachments = {
 								{
-									.image = image,
-									.format = *vr_swapchain_format,
+									.image = color_image,
+									.format = *vr_swapchain_color_format,
 									.load_op = vk::AttachmentLoadOp::eClear,
 									.store_op = vk::AttachmentStoreOp::eStore,
 									.clear_color_value = glm::vec4{0.033f, 0.033f, 0.033f, 1.0f},
@@ -564,7 +568,7 @@ int main()
 							.depth_stencil_attachment = {{
 								.image = depth_image,
 								.load_op = vk::AttachmentLoadOp::eClear,
-								.store_op = vk::AttachmentStoreOp::eDontCare,
+								.store_op = vk::AttachmentStoreOp::eStore,
 								.clear_depth_value = 1.0f,
 							}},
 							.callback = [&](cgpu::GraphicsPassContext& ctx) {
@@ -607,42 +611,67 @@ int main()
 						cmd_rec.submit();
 					}
 
-					vr_swapchain->releaseImage();
+					vr_color_swapchain->releaseImage();
+					vr_depth_swapchain->releaseImage();
 
-					render_layer.emplace();
-
-					for (auto [i, view] : std::views::enumerate(views))
 					{
-						auto& layer_view = render_layer->views.emplace_back();
-						layer_view.pose = view.pose;
-						layer_view.fov = view.fov;
-						layer_view.subImage.swapchain = vr_swapchain->getHandle();
-						layer_view.subImage.imageRect.offset.x = 0;
-						layer_view.subImage.imageRect.offset.y = 0;
-						layer_view.subImage.imageRect.extent.width = image->getDesc().extent.x;
-						layer_view.subImage.imageRect.extent.height = image->getDesc().extent.y;
-						layer_view.subImage.imageArrayIndex = static_cast<uint32_t>(i);
-					}
+						struct LayerProjection : ILayer
+						{
+							std::array<xr::CompositionLayerProjectionView, 2> views;
+							std::array<xr::CompositionLayerDepthInfoKHR, 2> depths;
+							xr::CompositionLayerProjection main;
 
-					render_layer->layer.layerFlags = {};
-					render_layer->layer.space = vr_reference_space->getHandle();
-					render_layer->layer.viewCount = static_cast<uint32_t>(render_layer->views.size());
-					render_layer->layer.views = render_layer->views.data();
+							const xr::CompositionLayerBaseHeader* get() const override
+							{
+								return &main;
+							}
+						};
+
+						auto& layer = static_cast<LayerProjection&>(*layers.emplace_back(std::make_unique<LayerProjection>()));
+
+						for (auto [i, view] : std::views::enumerate(views))
+						{
+							layer.views[i].pose = view.pose;
+							layer.views[i].fov = view.fov;
+							layer.views[i].subImage.swapchain = vr_color_swapchain->getHandle();
+							layer.views[i].subImage.imageRect.offset.x = 0;
+							layer.views[i].subImage.imageRect.offset.y = 0;
+							layer.views[i].subImage.imageRect.extent.width = color_image->getDesc().extent.x;
+							layer.views[i].subImage.imageRect.extent.height = color_image->getDesc().extent.y;
+							layer.views[i].subImage.imageArrayIndex = static_cast<uint32_t>(i);
+
+							layer.depths[i].subImage.swapchain = vr_depth_swapchain->getHandle();
+							layer.depths[i].subImage.imageRect.offset.x = 0;
+							layer.depths[i].subImage.imageRect.offset.y = 0;
+							layer.depths[i].subImage.imageRect.extent.width = color_image->getDesc().extent.x;
+							layer.depths[i].subImage.imageRect.extent.height = color_image->getDesc().extent.y;
+							layer.depths[i].subImage.imageArrayIndex = static_cast<uint32_t>(i);
+							layer.depths[i].minDepth = 0.0f;
+							layer.depths[i].maxDepth = 1.0f;
+							layer.depths[i].nearZ = FUCKINGWIN32HEADER_NEAR;
+							layer.depths[i].farZ = FUCKINGWIN32HEADER_FAR;
+						}
+
+						layer.main.layerFlags = {};
+						layer.main.space = vr_reference_space->getHandle();
+						layer.main.viewCount = static_cast<uint32_t>(layer.views.size());
+						layer.main.views = layer.views.data();
+					}
 				}
 			}
 
 			{
-				std::vector<xr::CompositionLayerBaseHeader*> layers;
-				if (render_layer)
+				std::vector<const xr::CompositionLayerBaseHeader*> xr_layers;
+				for (const auto& layer : layers)
 				{
-					layers.emplace_back(&render_layer->layer);
+					xr_layers.emplace_back(layer->get());
 				}
 
 				xr::FrameEndInfo end_info;
 				end_info.displayTime = frame_state.predictedDisplayTime;
 				end_info.environmentBlendMode = xr::EnvironmentBlendMode::Opaque;
-				end_info.layerCount = static_cast<uint32_t>(layers.size());
-				end_info.layers = layers.data();
+				end_info.layerCount = static_cast<uint32_t>(xr_layers.size());
+				end_info.layers = xr_layers.data();
 
 				std::unique_lock lock{*vr_device_session->getGPUQueue()};
 				vr_device_session->getHandle().endFrame(end_info, vr_device_session->getDispatcher());
