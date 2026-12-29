@@ -6,6 +6,7 @@ vcpkg_from_github(
 	REF "release-${VERSION}"
 	SHA512 4af064a55171e7119de8fddee7e3b9fabfc01207457fe2a316e549d4b55b7500c6f83b9795a541404f3be58dedb4eb9963896dc59288ab18088442c7c9baffe1
 	HEAD_REF main
+	PATCHES disable-other-apis.patch
 )
 
 vcpkg_from_github(
