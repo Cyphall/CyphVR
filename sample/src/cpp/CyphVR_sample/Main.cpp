@@ -198,9 +198,21 @@ glm::mat4 xrFovToProjectionMatrix(const xr::Fovf& fov)
 int main()
 {
 	// Create VR context
-	cvr::ContextPtr vr_context = cvr::Context::create({});
+	std::optional<cvr::ContextPtr> vr_context;
+	do
+	{
+		vr_context = cvr::Context::tryCreate({});
+		if (vr_context)
+		{
+			break;
+		}
 
-	if (!(vr_context->getCapabilities() & cvr::Context::Capability::eCore))
+		spdlog::info("Waiting for OpenXR Runtime...");
+		std::this_thread::sleep_for(std::chrono::seconds{1});
+	}
+	while (true);
+
+	if (!((*vr_context)->getCapabilities() & cvr::Context::Capability::eCore))
 	{
 		spdlog::error("VR context is not compatible.");
 		return 1;
@@ -213,7 +225,7 @@ int main()
 	enabled_layers.emplace_back("XR_APILAYER_KHRONOS_best_practices_validation");
 #endif
 
-	auto supported_layers = vr_context->getAvailableLayers();
+	auto supported_layers = (*vr_context)->getAvailableLayers();
 	for (const auto& layer : enabled_layers)
 	{
 		if (!std::ranges::contains(supported_layers, layer))
@@ -224,7 +236,7 @@ int main()
 	}
 
 	cvr::ContextSessionPtr vr_context_session = cvr::ContextSession::create(
-		vr_context,
+		*vr_context,
 		{
 			.application_name = "CyphVR sample",
 			.enabled_layers = enabled_layers,
@@ -241,13 +253,12 @@ int main()
 				.form_factor = xr::FormFactor::HeadMountedDisplay,
 			}
 		);
-
 		if (vr_device)
 		{
 			break;
 		}
 
-		spdlog::info("Waiting for VR device...");
+		spdlog::info("Waiting for OpenXR System...");
 		std::this_thread::sleep_for(std::chrono::seconds{1});
 	}
 	while (true);

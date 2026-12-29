@@ -33,7 +33,7 @@ public:
 	static constexpr xr::Version OPENXR_API_VERSION{XR_API_VERSION_1_0};
 
 	[[nodiscard]]
-	static ContextPtr create(Desc&& desc);
+	static std::optional<ContextPtr> tryCreate(Desc&& desc);
 
 	explicit Context(PrivateKey, Desc&& desc);
 

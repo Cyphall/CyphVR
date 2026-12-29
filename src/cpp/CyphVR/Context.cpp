@@ -18,9 +18,17 @@ extern "C" XRAPI_ATTR XrResult XRAPI_CALL xrGetInstanceProcAddr(
 	PFN_xrVoidFunction* function
 );
 
-cvr::ContextPtr cvr::Context::create(Desc&& desc)
+std::optional<cvr::ContextPtr> cvr::Context::tryCreate(Desc&& desc)
 {
-	return std::make_shared<Context>(PrivateKey{}, std::move(desc));
+	std::optional<cvr::ContextPtr> context;
+	try
+	{
+		context = std::make_shared<Context>(PrivateKey{}, std::move(desc));
+	}
+	catch (const xr::exceptions::RuntimeUnavailableError&)
+	{}
+
+	return context;
 }
 
 cvr::Context::Context(PrivateKey, Desc&& desc):
