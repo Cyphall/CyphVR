@@ -120,8 +120,8 @@ target_link_libraries(CyphVR PUBLIC CyphGPU::CyphGPU)
 target_link_libraries(CyphVR PUBLIC OpenXR::headers OpenXR::openxr_loader)
 
 target_compile_definitions(CyphVR PUBLIC XR_NO_PROTOTYPES)
-target_compile_definitions(CyphVR PUBLIC OPENXR_HPP_NO_DEFAULT_DISPATCH)
 target_compile_definitions(CyphVR PUBLIC XR_USE_GRAPHICS_API_VULKAN)
+target_compile_definitions(CyphVR PUBLIC OPENXR_HPP_NO_DEFAULT_DISPATCH)
 
 target_compile_definitions(CyphVR PUBLIC $<$<BOOL:${CYPHGPU_ENABLE_PLATFORM_WIN32}>:XR_USE_PLATFORM_WIN32;NOMINMAX>)
 target_compile_definitions(CyphVR PUBLIC $<$<BOOL:${CYPHGPU_ENABLE_PLATFORM_XCB}>:XR_USE_PLATFORM_XCB>)
