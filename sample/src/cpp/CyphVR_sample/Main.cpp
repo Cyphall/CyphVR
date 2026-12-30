@@ -246,6 +246,12 @@ int main()
 		}
 	);
 
+	spdlog::info(
+		"Runtime: {} {}",
+		vr_context_session->getRuntimeName(),
+		xr::to_string(vr_context_session->getRuntimeVersion())
+	);
+
 	// Create VR device
 	std::optional<cvr::DevicePtr> vr_device;
 	do
