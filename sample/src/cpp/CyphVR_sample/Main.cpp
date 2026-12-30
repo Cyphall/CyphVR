@@ -639,6 +639,7 @@ int main()
 							layer.views[i].subImage.imageRect.extent.width = color_image->getDesc().extent.x;
 							layer.views[i].subImage.imageRect.extent.height = color_image->getDesc().extent.y;
 							layer.views[i].subImage.imageArrayIndex = static_cast<uint32_t>(i);
+							layer.views[i].next = &layer.depths[i];
 
 							layer.depths[i].subImage.swapchain = vr_depth_swapchain->getHandle();
 							layer.depths[i].subImage.imageRect.offset.x = 0;
