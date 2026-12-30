@@ -417,6 +417,7 @@ int main()
 	float rotation = 0.0f;
 	bool running = true;
 	xr::EventDataBuffer event_data{};
+	std::optional<xr::Time> previous_display_time;
 	while (running)
 	{
 		while (vr_context_session->pollEvent(event_data))
@@ -496,7 +497,13 @@ int main()
 		{
 			auto frame_state = vr_device_session->waitFrame();
 
-			float delta_time = static_cast<float>(static_cast<double>(frame_state.predictedDisplayPeriod.get()) / 1000000000.0);
+			auto xr_delta_time =
+				previous_display_time ?
+					frame_state.predictedDisplayTime - *previous_display_time :
+					xr::Duration::noDuration();
+			previous_display_time = frame_state.predictedDisplayTime;
+
+			float delta_time = static_cast<float>(static_cast<double>(xr_delta_time.get()) / 1000000000.0);
 			rotation += 180.0f * delta_time;
 
 			vr_device_session->beginFrame();
