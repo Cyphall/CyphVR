@@ -119,21 +119,7 @@ cgpu::ImagePtr cvr::Swapchain::acquireImage()
 		m_handle.waitSwapchainImage(wait_info, m_dispatcher);
 	}
 
-	{
-		cgpu::CommandRecorder cmd_rec = m_layout_change_cmd_ctx.createRecorder(m_device_session->getGPUQueue());
-
-		cmd_rec.manualLayoutTransition({
-			.entries = {{
-				{
-					.image = image,
-					.src_layout = m_xr_layout,
-					.dst_layout = vk::ImageLayout::eGeneral,
-				},
-			}},
-		});
-
-		cmd_rec.submit();
-	}
+	image->setLayoutInitialized(false);
 
 	return image;
 }
