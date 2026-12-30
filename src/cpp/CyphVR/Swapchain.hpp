@@ -69,8 +69,6 @@ private:
 
 	xr::DispatchLoaderDynamic& m_dispatcher;
 
-	vk::ImageLayout m_xr_layout{};
-
 	xr::Swapchain m_handle{};
 	std::vector<std::unique_ptr<cgpu::Image>> m_images{};
 

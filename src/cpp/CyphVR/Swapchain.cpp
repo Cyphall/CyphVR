@@ -58,11 +58,6 @@ cvr::Swapchain::Swapchain(PrivateKey, const DeviceSessionPtr& device_session, De
 	m_dispatcher{m_device_session->getDispatcher()},
 	m_layout_change_cmd_ctx{m_gpu_device_session}
 {
-	m_xr_layout =
-		cgpu::getAspects(m_desc.format) & vk::ImageAspectFlagBits::eColor ?
-			vk::ImageLayout::eColorAttachmentOptimal :
-			vk::ImageLayout::eDepthStencilAttachmentOptimal;
-
 	createSwapchain();
 }
 
@@ -135,12 +130,42 @@ void cvr::Swapchain::releaseImage()
 	{
 		cgpu::CommandRecorder cmd_rec = m_layout_change_cmd_ctx.createRecorder(m_device_session->getGPUQueue());
 
+		auto aspects = cgpu::getAspects(m_desc.format);
+
+		if (!image->isLayoutInitialized())
+		{
+			if (aspects & vk::ImageAspectFlagBits::eColor)
+			{
+				cmd_rec.clearColorImage({
+					.image = image,
+					.color_value = glm::vec4{0.0f, 0.0f, 0.0f, 0.0f},
+				});
+			}
+			else
+			{
+				cmd_rec.clearDepthStencilImage({
+					.image = image,
+					.depth_value =
+						aspects & vk::ImageAspectFlagBits::eDepth ?
+							0.0f :
+							std::optional<float>{},
+					.stencil_value =
+						aspects & vk::ImageAspectFlagBits::eStencil ?
+							0:
+							std::optional<uint32_t>{},
+				});
+			}
+		}
+
 		cmd_rec.manualLayoutTransition({
 			.entries = {{
 				{
 					.image = image,
 					.src_layout = vk::ImageLayout::eGeneral,
-					.dst_layout = m_xr_layout,
+					.dst_layout =
+						aspects & vk::ImageAspectFlagBits::eColor ?
+							vk::ImageLayout::eColorAttachmentOptimal :
+							vk::ImageLayout::eDepthStencilAttachmentOptimal,
 				},
 			}},
 		});
@@ -162,9 +187,13 @@ void cvr::Swapchain::releaseImage()
 
 void cvr::Swapchain::createSwapchain()
 {
+	auto base_usages =
+		xr::SwapchainUsageFlagBits::MutableFormat |
+		xr::SwapchainUsageFlagBits::TransferDst; // For clear when image was not touched.
+
 	xr::SwapchainCreateInfo swapchain_info;
 	swapchain_info.createFlags = {};
-	swapchain_info.usageFlags = m_desc.usages | xr::SwapchainUsageFlagBits::MutableFormat;
+	swapchain_info.usageFlags = m_desc.usages | base_usages;
 	swapchain_info.format = static_cast<int64_t>(m_desc.format);
 	swapchain_info.sampleCount = static_cast<uint32_t>(m_desc.samples);
 	swapchain_info.width = m_desc.extent.x;
