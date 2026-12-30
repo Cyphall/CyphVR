@@ -39,6 +39,7 @@ target_sources(CyphVR PRIVATE
 	"src/cpp/CyphVR/DeviceSession.cpp"
 	"src/cpp/CyphVR/Swapchain.cpp"
 	"src/cpp/CyphVR/ReferenceSpace.cpp"
+	"src/cpp/CyphVR/Layer/ProjectionLayer.cpp"
 )
 
 target_sources(CyphVR PUBLIC FILE_SET HEADERS BASE_DIRS "src/cpp" FILES
@@ -50,6 +51,8 @@ target_sources(CyphVR PUBLIC FILE_SET HEADERS BASE_DIRS "src/cpp" FILES
 	"src/cpp/CyphVR/DeviceSession.hpp"
 	"src/cpp/CyphVR/Swapchain.hpp"
 	"src/cpp/CyphVR/ReferenceSpace.hpp"
+	"src/cpp/CyphVR/Layer/ILayer.hpp"
+	"src/cpp/CyphVR/Layer/ProjectionLayer.hpp"
 )
 
 target_precompile_headers(CyphVR PRIVATE <vulkan/vulkan.hpp> <openxr/openxr_platform.h> <openxr/openxr.hpp>)

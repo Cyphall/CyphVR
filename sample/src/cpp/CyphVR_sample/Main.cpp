@@ -18,8 +18,8 @@
 #include <CyphVR/ContextSession.hpp>
 #include <CyphVR/Device.hpp>
 #include <CyphVR/DeviceSession.hpp>
+#include <CyphVR/Layer/ProjectionLayer.hpp>
 #include <CyphVR/ReferenceSpace.hpp>
-#include <CyphVR/Swapchain.hpp>
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtx/transform.hpp>
 #include <ranges>
@@ -335,26 +335,18 @@ int main()
 		return 1;
 	}
 
-	// Create VR color swapchain
-	cvr::SwapchainPtr vr_color_swapchain = cvr::Swapchain::create(
+	// Create VR projection layer
+	cvr::ProjectionLayerPtr vr_proj_layer = cvr::ProjectionLayer::create(
 		vr_device_session,
 		{
-			.format = *vr_swapchain_color_format,
+			.color_format = *vr_swapchain_color_format,
+			.depth_format = *vr_swapchain_depth_format,
+			.color_usages = xr::SwapchainUsageFlagBits::ColorAttachment,
+			.depth_usages = xr::SwapchainUsageFlagBits::DepthStencilAttachment,
 			.extent = {
 				(*vr_device)->getViewConfigViews().front().recommendedImageRectWidth,
 				(*vr_device)->getViewConfigViews().front().recommendedImageRectHeight,
 			},
-			.usages = xr::SwapchainUsageFlagBits::ColorAttachment,
-		}
-	);
-
-	// Create VR depth swapchain
-	cvr::SwapchainPtr vr_depth_swapchain = cvr::Swapchain::create(
-		vr_device_session,
-		{
-			.format = *vr_swapchain_depth_format,
-			.extent = vr_color_swapchain->getDesc().extent,
-			.usages = xr::SwapchainUsageFlagBits::DepthStencilAttachment,
 		}
 	);
 
@@ -502,54 +494,21 @@ int main()
 
 		if (vr_device_session->isRunning())
 		{
-			xr::FrameState frame_state;
-			{
-				xr::FrameWaitInfo wait_info;
-
-				frame_state = vr_device_session->getHandle().waitFrame(wait_info, vr_device_session->getDispatcher());
-			}
+			auto frame_state = vr_device_session->waitFrame();
 
 			float delta_time = static_cast<float>(static_cast<double>(frame_state.predictedDisplayPeriod.get()) / 1000000000.0);
-
 			rotation += 180.0f * delta_time;
 
-			{
-				xr::FrameBeginInfo begin_info;
+			vr_device_session->beginFrame();
 
-				std::unique_lock lock{*vr_device_session->getGPUQueue()};
-				vr_device_session->getHandle().beginFrame(begin_info, vr_device_session->getDispatcher());
-			}
-
-			struct ILayer
-			{
-				virtual ~ILayer() = default;
-
-				virtual const xr::CompositionLayerBaseHeader* get() const = 0;
-			};
-
-			std::vector<std::unique_ptr<ILayer>> layers;
+			std::vector<cvr::ILayerPtr> layers;
 			if (frame_state.shouldRender)
 			{
-				std::vector<xr::View> views;
-				bool view_valid;
+				auto view_location = vr_device_session->locateViews(vr_reference_space, frame_state.predictedDisplayTime);
+
+				if (view_location.valid)
 				{
-					xr::ViewLocateInfo locate_info;
-					locate_info.viewConfigurationType = xr::ViewConfigurationType::PrimaryStereo;
-					locate_info.displayTime = frame_state.predictedDisplayTime;
-					locate_info.space = vr_reference_space->getHandle();
-
-					xr::ViewState state;
-
-					views = vr_device_session->getHandle().locateViewsToVector(locate_info, state, vr_device_session->getDispatcher());
-
-					view_valid = state.viewStateFlags & xr::ViewStateFlagBits::PositionValid &&
-					             state.viewStateFlags & xr::ViewStateFlagBits::OrientationValid;
-				}
-
-				if (view_valid)
-				{
-					auto color_image = vr_color_swapchain->acquireImage();
-					auto depth_image = vr_depth_swapchain->acquireImage();
+					auto [color_image, depth_image] = vr_proj_layer->beginLayer();
 
 					{
 						cgpu::CommandRecorder cmd_rec = cmd_ctx.createRecorder(vr_device_session->getGPUQueue());
@@ -589,7 +548,7 @@ int main()
 									SamplerState::Handle u_sampler{};
 								} parameters{};
 
-								for (auto [i, view] : std::views::enumerate(views))
+								for (auto [i, view] : std::views::enumerate(view_location.views))
 								{
 									parameters.u_vp_matrix[i] =
 										xrFovToProjectionMatrix(view.fov) *
@@ -611,72 +570,13 @@ int main()
 						cmd_rec.submit();
 					}
 
-					vr_color_swapchain->releaseImage();
-					vr_depth_swapchain->releaseImage();
+					vr_proj_layer->endLayer(vr_reference_space, view_location.views, FUCKINGWIN32HEADER_NEAR, FUCKINGWIN32HEADER_FAR);
 
-					{
-						struct LayerProjection : ILayer
-						{
-							std::array<xr::CompositionLayerProjectionView, 2> views;
-							std::array<xr::CompositionLayerDepthInfoKHR, 2> depths;
-							xr::CompositionLayerProjection main;
-
-							const xr::CompositionLayerBaseHeader* get() const override
-							{
-								return &main;
-							}
-						};
-
-						auto& layer = static_cast<LayerProjection&>(*layers.emplace_back(std::make_unique<LayerProjection>()));
-
-						for (auto [i, view] : std::views::enumerate(views))
-						{
-							layer.views[i].pose = view.pose;
-							layer.views[i].fov = view.fov;
-							layer.views[i].subImage.swapchain = vr_color_swapchain->getHandle();
-							layer.views[i].subImage.imageRect.offset.x = 0;
-							layer.views[i].subImage.imageRect.offset.y = 0;
-							layer.views[i].subImage.imageRect.extent.width = color_image->getDesc().extent.x;
-							layer.views[i].subImage.imageRect.extent.height = color_image->getDesc().extent.y;
-							layer.views[i].subImage.imageArrayIndex = static_cast<uint32_t>(i);
-							layer.views[i].next = &layer.depths[i];
-
-							layer.depths[i].subImage.swapchain = vr_depth_swapchain->getHandle();
-							layer.depths[i].subImage.imageRect.offset.x = 0;
-							layer.depths[i].subImage.imageRect.offset.y = 0;
-							layer.depths[i].subImage.imageRect.extent.width = color_image->getDesc().extent.x;
-							layer.depths[i].subImage.imageRect.extent.height = color_image->getDesc().extent.y;
-							layer.depths[i].subImage.imageArrayIndex = static_cast<uint32_t>(i);
-							layer.depths[i].minDepth = 0.0f;
-							layer.depths[i].maxDepth = 1.0f;
-							layer.depths[i].nearZ = FUCKINGWIN32HEADER_NEAR;
-							layer.depths[i].farZ = FUCKINGWIN32HEADER_FAR;
-						}
-
-						layer.main.layerFlags = {};
-						layer.main.space = vr_reference_space->getHandle();
-						layer.main.viewCount = static_cast<uint32_t>(layer.views.size());
-						layer.main.views = layer.views.data();
-					}
+					layers.emplace_back(vr_proj_layer);
 				}
 			}
 
-			{
-				std::vector<const xr::CompositionLayerBaseHeader*> xr_layers;
-				for (const auto& layer : layers)
-				{
-					xr_layers.emplace_back(layer->get());
-				}
-
-				xr::FrameEndInfo end_info;
-				end_info.displayTime = frame_state.predictedDisplayTime;
-				end_info.environmentBlendMode = xr::EnvironmentBlendMode::Opaque;
-				end_info.layerCount = static_cast<uint32_t>(xr_layers.size());
-				end_info.layers = xr_layers.data();
-
-				std::unique_lock lock{*vr_device_session->getGPUQueue()};
-				vr_device_session->getHandle().endFrame(end_info, vr_device_session->getDispatcher());
-			}
+			vr_device_session->endFrame(frame_state.predictedDisplayTime, layers);
 		}
 		else
 		{

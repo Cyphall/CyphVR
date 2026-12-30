@@ -23,6 +23,13 @@ public:
 		cgpu::DeviceSessionPtr gpu_device_session CVR_REQUIRED;
 	};
 
+	struct ViewLocationResult
+	{
+		std::vector<xr::View> views;
+		bool valid;
+		bool tracked;
+	};
+
 	[[nodiscard]]
 	static DeviceSessionPtr create(const DevicePtr& device, Desc&& desc);
 
@@ -61,6 +68,15 @@ public:
 	std::optional<vk::Format> selectBestSwapchainFormat(
 		std::span<const vk::Format> preferred_formats
 	) const;
+
+	xr::FrameState waitFrame();
+
+	void beginFrame();
+
+	void endFrame(xr::Time display_time, std::span<const ILayerPtr> layers);
+
+	[[nodiscard]]
+	ViewLocationResult locateViews(const ReferenceSpacePtr& space, xr::Time display_time) const;
 
 private:
 	DevicePtr m_device;

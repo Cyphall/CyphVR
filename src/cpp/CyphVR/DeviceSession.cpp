@@ -7,6 +7,9 @@
 
 #include "DeviceSession.hpp"
 
+#include <CyphVR/Layer/ILayer.hpp>
+#include <CyphVR/ReferenceSpace.hpp>
+
 #include <cassert>
 #include <CyphGPU/ContextSession.hpp>
 #include <CyphGPU/Device.hpp>
@@ -99,6 +102,62 @@ std::optional<vk::Format> cvr::DeviceSession::selectBestSwapchainFormat(std::spa
 	}
 
 	return selected_format;
+}
+
+xr::FrameState cvr::DeviceSession::waitFrame()
+{
+	xr::FrameWaitInfo wait_info;
+
+	return m_handle.waitFrame(wait_info, m_dispatcher);
+}
+
+void cvr::DeviceSession::beginFrame()
+{
+	xr::FrameBeginInfo begin_info;
+
+	std::unique_lock lock{*m_gpu_queue};
+	m_handle.beginFrame(begin_info, m_dispatcher);
+}
+
+void cvr::DeviceSession::endFrame(xr::Time display_time, std::span<const ILayerPtr> layers)
+{
+	std::vector xr_layers{
+		std::from_range,
+		std::views::transform(layers, [](const auto& layer) { return layer->getPtr(); })
+	};
+
+	xr::FrameEndInfo end_info;
+	end_info.displayTime = display_time;
+	end_info.environmentBlendMode = xr::EnvironmentBlendMode::Opaque;
+	end_info.layerCount = static_cast<uint32_t>(xr_layers.size());
+	end_info.layers = xr_layers.data();
+
+	std::unique_lock lock{*m_gpu_queue};
+	m_handle.endFrame(end_info, m_dispatcher);
+}
+
+cvr::DeviceSession::ViewLocationResult cvr::DeviceSession::locateViews(const ReferenceSpacePtr& space, xr::Time display_time) const
+{
+	xr::ViewLocateInfo locate_info;
+	locate_info.viewConfigurationType = xr::ViewConfigurationType::PrimaryStereo;
+	locate_info.displayTime = display_time;
+	locate_info.space = space->getHandle();
+
+	xr::ViewState state;
+	auto views = m_handle.locateViewsToVector(locate_info, state, m_dispatcher);
+
+	const auto valid_flags =
+		xr::ViewStateFlagBits::PositionValid |
+		xr::ViewStateFlagBits::OrientationValid;
+	const auto tracked_flags =
+		xr::ViewStateFlagBits::PositionTracked |
+		xr::ViewStateFlagBits::OrientationTracked;
+
+	return {
+		.views = views,
+		.valid = (state.viewStateFlags & valid_flags) == valid_flags,
+		.tracked = (state.viewStateFlags & tracked_flags) == tracked_flags,
+	};
 }
 
 void cvr::DeviceSession::createSession()
