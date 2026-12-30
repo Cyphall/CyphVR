@@ -51,6 +51,8 @@ std::vector<cgpu::Device::CapabilityDesc> cvr::getSupportedVRGPUCaps(const cgpu:
 		{{vk::EXTPipelineCreationCacheControlExtensionName}},
 		{{vk::KHRCreateRenderpass2ExtensionName}},
 		{{vk::KHRDedicatedAllocationExtensionName}},
+		{{vk::KHRExternalFenceExtensionName}},
+		{{vk::KHRExternalFenceWin32ExtensionName}},
 		{{vk::KHRExternalMemoryExtensionName}},
 		{{vk::KHRExternalMemoryWin32ExtensionName}},
 		{{vk::KHRExternalSemaphoreExtensionName}},
