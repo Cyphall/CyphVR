@@ -23,9 +23,9 @@ cvr::DeviceSession::DeviceSession(PrivateKey, const DevicePtr& device, Desc&& de
 	m_device{device},
 	m_desc{std::move(desc)},
 	m_dispatcher{m_device->getDispatcher()},
-	m_gpu_queue{*m_desc.cgpu_device_session->tryGetQueue(cgpu::Queue::Type::eGraphics)}
+	m_gpu_queue{*m_desc.gpu_device_session->tryGetQueue(cgpu::Queue::Type::eGraphics)}
 {
-	assert(m_desc.cgpu_device_session->getDevice() == m_device->getRequiredCGPUDevice(m_desc.cgpu_device_session->getDevice()->getContextSession()));
+	assert(m_desc.gpu_device_session->getDevice() == m_device->getRequiredGPUDevice(m_desc.gpu_device_session->getDevice()->getContextSession()));
 	createSession();
 }
 
@@ -104,9 +104,9 @@ std::optional<vk::Format> cvr::DeviceSession::selectBestSwapchainFormat(std::spa
 void cvr::DeviceSession::createSession()
 {
 	xr::GraphicsBindingVulkanKHR vulkan_info;
-	vulkan_info.instance = m_desc.cgpu_device_session->getDevice()->getContextSession()->getHandle();
-	vulkan_info.physicalDevice = m_desc.cgpu_device_session->getDevice()->getHandle();
-	vulkan_info.device = m_desc.cgpu_device_session->getHandle();
+	vulkan_info.instance = m_desc.gpu_device_session->getDevice()->getContextSession()->getHandle();
+	vulkan_info.physicalDevice = m_desc.gpu_device_session->getDevice()->getHandle();
+	vulkan_info.device = m_desc.gpu_device_session->getHandle();
 	vulkan_info.queueFamilyIndex = m_gpu_queue->getFamily();
 	vulkan_info.queueIndex = m_gpu_queue->getIndex();
 

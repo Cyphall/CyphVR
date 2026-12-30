@@ -93,7 +93,7 @@ public:
 	cgpu::Device::CapabilityDesc makeGPUDeviceCapability() const;
 
 	[[nodiscard]]
-	cgpu::DevicePtr getRequiredCGPUDevice(const cgpu::ContextSessionPtr& cgpu_context_session) const;
+	cgpu::DevicePtr getRequiredGPUDevice(const cgpu::ContextSessionPtr& gpu_context_session) const;
 
 	[[nodiscard]]
 	xr::ViewConfigurationType getViewConfigType() const;

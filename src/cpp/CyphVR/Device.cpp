@@ -95,14 +95,14 @@ cgpu::Device::CapabilityDesc cvr::Device::makeGPUDeviceCapability() const
 	};
 }
 
-cgpu::DevicePtr cvr::Device::getRequiredCGPUDevice(const cgpu::ContextSessionPtr& cgpu_context_session) const
+cgpu::DevicePtr cvr::Device::getRequiredGPUDevice(const cgpu::ContextSessionPtr& gpu_context_session) const
 {
-	auto physical_device = m_context_session->getHandle().getVulkanGraphicsDeviceKHR(m_handle, cgpu_context_session->getHandle(), m_dispatcher);
-	for (auto cgpu_device : cgpu_context_session->getDevices())
+	auto physical_device = m_context_session->getHandle().getVulkanGraphicsDeviceKHR(m_handle, gpu_context_session->getHandle(), m_dispatcher);
+	for (auto gpu_device : gpu_context_session->getDevices())
 	{
-		if (cgpu_device->getHandle() == physical_device)
+		if (gpu_device->getHandle() == physical_device)
 		{
-			return cgpu_device;
+			return gpu_device;
 		}
 	}
 

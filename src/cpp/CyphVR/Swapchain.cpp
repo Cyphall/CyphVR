@@ -53,7 +53,7 @@ cvr::SwapchainPtr cvr::Swapchain::create(const DeviceSessionPtr& device_session,
 
 cvr::Swapchain::Swapchain(PrivateKey, const DeviceSessionPtr& device_session, Desc&& desc):
 	m_device_session{device_session},
-	m_gpu_device_session{m_device_session->getDesc().cgpu_device_session},
+	m_gpu_device_session{m_device_session->getDesc().gpu_device_session},
 	m_desc{std::move(desc)},
 	m_dispatcher{m_device_session->getDispatcher()},
 	m_layout_change_cmd_ctx{m_gpu_device_session}

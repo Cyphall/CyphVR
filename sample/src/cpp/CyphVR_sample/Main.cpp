@@ -290,7 +290,7 @@ int main()
 	);
 
 	// Select GPU device
-	cgpu::DevicePtr gpu_device = (*vr_device)->getRequiredCGPUDevice(gpu_context_session);
+	cgpu::DevicePtr gpu_device = (*vr_device)->getRequiredGPUDevice(gpu_context_session);
 
 	auto gpu_device_caps =
 		cgpu::Device::Capability::eCore;
@@ -313,7 +313,7 @@ int main()
 	cvr::DeviceSessionPtr vr_device_session = cvr::DeviceSession::create(
 		*vr_device,
 		{
-			.cgpu_device_session = gpu_device_session,
+			.gpu_device_session = gpu_device_session,
 		}
 	);
 

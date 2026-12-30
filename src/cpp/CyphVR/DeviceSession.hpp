@@ -20,7 +20,7 @@ public:
 	struct Desc
 	{
 		/// Required.
-		cgpu::DeviceSessionPtr cgpu_device_session CVR_REQUIRED;
+		cgpu::DeviceSessionPtr gpu_device_session CVR_REQUIRED;
 	};
 
 	[[nodiscard]]
