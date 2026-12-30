@@ -10,9 +10,12 @@
 #include <CyphVR/ContextSession.hpp>
 
 #include <CyphGPU/ContextSession.hpp>
+#include <CyphGPU/Device.hpp>
+#include <CyphGPU/DeviceSession.hpp>
 #include <format>
 #include <ranges>
 #include <spdlog/spdlog.h>
+#include <unordered_set>
 
 std::optional<cvr::DevicePtr> cvr::Device::tryCreate(const ContextSessionPtr& context_session, Desc&& desc)
 {
@@ -71,28 +74,22 @@ const std::string& cvr::Device::getDeviceName() const
 	return m_device_name;
 }
 
-cgpu::Context::CapabilityDesc cvr::Device::makeGPUContextCapability() const
+std::vector<std::string> cvr::Device::getRequiredInstanceExtensions() const
 {
 	auto extensions = m_context_session->getHandle().getVulkanInstanceExtensionsKHR(m_handle, m_dispatcher);
 
-	return {
-		.extensions =
-			std::string_view{extensions.c_str()} |
-			std::views::split(std::string_view{" "}) |
-			std::ranges::to<std::vector<std::string>>(),
-	};
+	return std::string_view{extensions.c_str()} |
+	       std::views::split(std::string_view{" "}) |
+	       std::ranges::to<std::vector<std::string>>();
 }
 
-cgpu::Device::CapabilityDesc cvr::Device::makeGPUDeviceCapability() const
+std::vector<std::string> cvr::Device::getRequiredDeviceExtensions() const
 {
 	auto extensions = m_context_session->getHandle().getVulkanDeviceExtensionsKHR(m_handle, m_dispatcher);
 
-	return {
-		.extensions =
-			std::string_view{extensions.c_str()} |
-			std::views::split(std::string_view{" "}) |
-			std::ranges::to<std::vector<std::string>>(),
-	};
+	return std::string_view{extensions.c_str()} |
+	       std::views::split(std::string_view{" "}) |
+	       std::ranges::to<std::vector<std::string>>();
 }
 
 cgpu::DevicePtr cvr::Device::getRequiredGPUDevice(const cgpu::ContextSessionPtr& gpu_context_session) const
@@ -107,6 +104,44 @@ cgpu::DevicePtr cvr::Device::getRequiredGPUDevice(const cgpu::ContextSessionPtr&
 	}
 
 	throw std::runtime_error{"No cgpu::Device correspond to the required Vulkan physical device."};
+}
+
+bool cvr::Device::isGPUDeviceSessionCompatible(const cgpu::DeviceSessionPtr& gpu_device_session) const
+{
+	auto required_gpu_device = getRequiredGPUDevice(gpu_device_session->getDevice()->getContextSession());
+	if (gpu_device_session->getDevice() != required_gpu_device)
+	{
+		return false;
+	}
+
+	auto all_extensions_enabled = [&]<class TRequiredRange, class TEnabledRange>(TRequiredRange&& required_extensions, TEnabledRange&& enabled_caps) {
+		std::unordered_set<std::string, StringHash, StringEqualTo> enabled_extensions{
+			std::from_range,
+			std::views::transform(enabled_caps, [](const auto& cap) { return cap.extensions[0]; })
+		};
+
+		for (const auto& req_ext : required_extensions)
+		{
+			if (!enabled_extensions.contains(req_ext))
+			{
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	if (!all_extensions_enabled(getRequiredInstanceExtensions(), gpu_device_session->getDevice()->getContextSession()->getDesc().custom_capabilities))
+	{
+		return false;
+	}
+
+	if (!all_extensions_enabled(getRequiredDeviceExtensions(), gpu_device_session->getDesc().custom_capabilities))
+	{
+		return false;
+	}
+
+	return true;
 }
 
 xr::ViewConfigurationType cvr::Device::getViewConfigType() const

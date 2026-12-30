@@ -87,13 +87,16 @@ public:
 	}
 
 	[[nodiscard]]
-	cgpu::Context::CapabilityDesc makeGPUContextCapability() const;
+	std::vector<std::string> getRequiredInstanceExtensions() const;
 
 	[[nodiscard]]
-	cgpu::Device::CapabilityDesc makeGPUDeviceCapability() const;
+	std::vector<std::string> getRequiredDeviceExtensions() const;
 
 	[[nodiscard]]
 	cgpu::DevicePtr getRequiredGPUDevice(const cgpu::ContextSessionPtr& gpu_context_session) const;
+
+	[[nodiscard]]
+	bool isGPUDeviceSessionCompatible(const cgpu::DeviceSessionPtr& gpu_device_session) const;
 
 	[[nodiscard]]
 	xr::ViewConfigurationType getViewConfigType() const;

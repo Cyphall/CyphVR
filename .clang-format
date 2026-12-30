@@ -157,6 +157,8 @@ SpacesInLineCommentPrefix:
 SpacesInParens: Never
 SpacesInSquareBrackets: false
 Standard: Latest
+StatementMacros:
+  - _Pragma
 TabWidth: 4
 UseTab: AlignWithSpaces
 ---

@@ -28,7 +28,7 @@ cvr::DeviceSession::DeviceSession(PrivateKey, const DevicePtr& device, Desc&& de
 	m_dispatcher{m_device->getDispatcher()},
 	m_gpu_queue{*m_desc.gpu_device_session->tryGetQueue(cgpu::Queue::Type::eGraphics)}
 {
-	assert(m_desc.gpu_device_session->getDevice() == m_device->getRequiredGPUDevice(m_desc.gpu_device_session->getDevice()->getContextSession()));
+	assert(m_device->isGPUDeviceSessionCompatible(m_desc.gpu_device_session));
 	createSession();
 }
 

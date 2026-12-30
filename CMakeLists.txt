@@ -33,6 +33,7 @@ add_library(CyphVR)
 add_library(CyphVR::CyphVR ALIAS CyphVR)
 
 target_sources(CyphVR PRIVATE
+	"src/cpp/CyphVR/Utils.cpp"
 	"src/cpp/CyphVR/Context.cpp"
 	"src/cpp/CyphVR/ContextSession.cpp"
 	"src/cpp/CyphVR/Device.cpp"

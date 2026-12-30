@@ -193,9 +193,58 @@ glm::mat4 xrFovToProjectionMatrix(const xr::Fovf& fov)
 
 	return glm::frustum(l, r, t, b, FUCKINGWIN32HEADER_NEAR, FUCKINGWIN32HEADER_FAR);
 }
+
+std::optional<cgpu::DeviceSessionPtr> tryCreateGPUDeviceSession()
+{
+	// Create GPU context
+	cgpu::ContextPtr gpu_context = cgpu::Context::create({
+		.shader_bundles = {&shaders},
+	});
+
+	auto gpu_context_caps =
+		cgpu::Context::Capability::eCore;
+	if ((gpu_context->getCapabilities() & gpu_context_caps) != gpu_context_caps)
+	{
+		spdlog::error("GPU context is not compatible.");
+		return std::nullopt;
+	}
+
+	// Create GPU context session
+	cgpu::ContextSessionPtr gpu_context_session = cgpu::ContextSession::create(
+		gpu_context,
+		{
+			.application_name = "CyphVR sample",
+			.custom_capabilities = cvr::getSupportedVRGPUCaps(gpu_context),
+		}
+	);
+
+	// Select GPU device
+	std::optional<cgpu::DevicePtr> gpu_device;
+	for (const cgpu::DevicePtr& device : gpu_context_session->getDevices())
+	{
+		if (device->getCapabilities() & cgpu::Device::Capability::eCore)
+		{
+			gpu_device = device;
+			break;
+		}
+	}
+
+	if (!gpu_device)
+	{
+		spdlog::error("Could not find a compatible device.");
+		return std::nullopt;
+	}
+
+	// Create GPU device session
+	return cgpu::DeviceSession::create(
+		*gpu_device,
+		{
+			.custom_capabilities = cvr::getSupportedVRGPUCaps(*gpu_device),
+		}
+	);
 }
 
-int main()
+std::optional<cvr::DeviceSessionPtr> tryCreateVRDeviceSession(const cgpu::DeviceSessionPtr& gpu_device_session)
 {
 	// Create VR context
 	std::optional<cvr::ContextPtr> vr_context;
@@ -218,7 +267,7 @@ int main()
 	if (((*vr_context)->getCapabilities() & vr_context_caps) != vr_context_caps)
 	{
 		spdlog::error("VR context is not compatible.");
-		return 1;
+		return std::nullopt;
 	}
 
 	// Create VR context session
@@ -234,14 +283,15 @@ int main()
 		if (!std::ranges::contains(supported_layers, layer))
 		{
 			spdlog::error("VR layer {} is not available.", layer);
-			return 1;
+			return std::nullopt;
 		}
 	}
 
 	cvr::ContextSessionPtr vr_context_session = cvr::ContextSession::create(
 		*vr_context,
 		{
-			.application_name = "CyphVR sample",
+			.application_name = gpu_device_session->getDevice()->getContextSession()->getDesc().application_name,
+			.application_version = gpu_device_session->getDevice()->getContextSession()->getDesc().application_version,
 			.enabled_layers = enabled_layers,
 		}
 	);
@@ -272,56 +322,44 @@ int main()
 	}
 	while (true);
 
-	// Create GPU context
-	cgpu::ContextPtr gpu_context = cgpu::Context::create({
-		.shader_bundles = {&shaders},
-	});
-
-	auto gpu_context_caps =
-		cgpu::Context::Capability::eCore;
-	if ((gpu_context->getCapabilities() & gpu_context_caps) != gpu_context_caps)
+	if (!(*vr_device)->isGPUDeviceSessionCompatible(gpu_device_session))
 	{
-		spdlog::error("GPU context is not compatible.");
-		return 1;
+		spdlog::error("Used GPU device is not compatible with this OpenXR Runtime.");
+		return std::nullopt;
 	}
-
-	// Create GPU context session
-	cgpu::ContextSessionPtr gpu_context_session = cgpu::ContextSession::create(
-		gpu_context,
-		{
-			.application_name = vr_context_session->getDesc().application_name,
-			.application_version = vr_context_session->getDesc().application_version,
-			.custom_capabilities = {(*vr_device)->makeGPUContextCapability()},
-		}
-	);
-
-	// Select GPU device
-	cgpu::DevicePtr gpu_device = (*vr_device)->getRequiredGPUDevice(gpu_context_session);
-
-	auto gpu_device_caps =
-		cgpu::Device::Capability::eCore;
-	if ((gpu_device->getCapabilities() & gpu_device_caps) != gpu_device_caps)
-	{
-		spdlog::error("Required VR device is not compatible.");
-		return 1;
-	}
-
-	// Create GPU device session
-	cgpu::DeviceSessionPtr gpu_device_session = cgpu::DeviceSession::create(
-		gpu_device,
-		{
-			.custom_capabilities = {(*vr_device)->makeGPUDeviceCapability()},
-		}
-	);
-	auto clean_device = boost::scope::make_scope_exit([&] { gpu_device_session->waitIdle(); });
 
 	// Create VR device session
-	cvr::DeviceSessionPtr vr_device_session = cvr::DeviceSession::create(
+	return cvr::DeviceSession::create(
 		*vr_device,
 		{
 			.gpu_device_session = gpu_device_session,
 		}
 	);
+}
+}
+
+int main()
+{
+	cgpu::DeviceSessionPtr gpu_device_session;
+	if (auto maybe_gpu_device_session = tryCreateGPUDeviceSession())
+	{
+		gpu_device_session = *maybe_gpu_device_session;
+	}
+	else
+	{
+		return 1;
+	}
+	auto clean_device = boost::scope::make_scope_exit([&] { gpu_device_session->waitIdle(); });
+
+	cvr::DeviceSessionPtr vr_device_session;
+	if (auto maybe_vr_device_session = tryCreateVRDeviceSession(gpu_device_session))
+	{
+		vr_device_session = *maybe_vr_device_session;
+	}
+	else
+	{
+		return 1;
+	}
 
 	// Create VR reference space
 	cvr::ReferenceSpacePtr vr_reference_space = cvr::ReferenceSpace::create(
@@ -350,8 +388,8 @@ int main()
 			.color_usages = xr::SwapchainUsageFlagBits::ColorAttachment,
 			.depth_usages = xr::SwapchainUsageFlagBits::DepthStencilAttachment,
 			.extent = {
-				(*vr_device)->getViewConfigViews().front().recommendedImageRectWidth,
-				(*vr_device)->getViewConfigViews().front().recommendedImageRectHeight,
+				vr_device_session->getDevice()->getViewConfigViews().front().recommendedImageRectWidth,
+				vr_device_session->getDevice()->getViewConfigViews().front().recommendedImageRectHeight,
 			},
 		}
 	);
@@ -426,7 +464,7 @@ int main()
 	std::optional<xr::Time> previous_display_time;
 	while (running)
 	{
-		while (vr_context_session->pollEvent(event_data))
+		while (vr_device_session->getDevice()->getContextSession()->pollEvent(event_data))
 		{
 			switch (event_data.type)
 			{
