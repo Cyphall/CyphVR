@@ -46,7 +46,7 @@ void uploadResources(
 	cgpu::CommandContext cmd_ctx{device_session};
 
 	{
-		auto cmd_rec = cmd_ctx.createRecorder(*device_session->tryGetQueue(cgpu::Queue::Type::eGraphics));
+		auto cmd_rec = cmd_ctx.createRecorder(device_session->getBestQueue(cgpu::Queue::Type::eGraphics));
 
 		{
 			position_buffer = cgpu::Buffer::create(
