@@ -26,7 +26,6 @@ public:
 	{
 		eCore = 1 << 0,
 		eLocalFloor = 1 << 1,
-		eCompositionLayerDepth = 1 << 2,
 	};
 
 	using Capabilities = xr::Flags<Capability>;

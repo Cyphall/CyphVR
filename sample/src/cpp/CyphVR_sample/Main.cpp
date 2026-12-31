@@ -262,8 +262,7 @@ std::optional<cvr::DeviceSessionPtr> tryCreateVRDeviceSession(const cgpu::Device
 	while (true);
 
 	auto vr_context_caps =
-		cvr::Context::Capability::eCore |
-		cvr::Context::Capability::eCompositionLayerDepth;
+		cvr::Context::Capability::eCore;
 	if (((*vr_context)->getCapabilities() & vr_context_caps) != vr_context_caps)
 	{
 		spdlog::error("VR context is not compatible.");

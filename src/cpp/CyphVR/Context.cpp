@@ -114,6 +114,7 @@ boost::optional<const cvr::Context::CapabilityDesc&> cvr::Context::getCapability
 		{
 			XR_EXT_DEBUG_UTILS_EXTENSION_NAME,
 			XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
+			XR_KHR_COMPOSITION_LAYER_DEPTH_EXTENSION_NAME,
 		}
 	};
 
@@ -123,17 +124,10 @@ boost::optional<const cvr::Context::CapabilityDesc&> cvr::Context::getCapability
 		}
 	};
 
-	static const CapabilityDesc COMPOSITION_LAYER_DEPTH{
-		{
-			XR_KHR_COMPOSITION_LAYER_DEPTH_EXTENSION_NAME,
-		}
-	};
-
 	switch (capability)
 	{
 	case Capability::eCore: return CORE;
 	case Capability::eLocalFloor: return LOCAL_FLOOR;
-	case Capability::eCompositionLayerDepth: return COMPOSITION_LAYER_DEPTH;
 	default: std::unreachable();
 	}
 }
