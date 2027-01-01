@@ -27,8 +27,10 @@ std::vector<cgpu::Context::CapabilityDesc> cvr::getSupportedVRGPUCaps(const cgpu
 		{{vk::KHRExternalSemaphoreCapabilitiesExtensionName}},
 		{{vk::KHRGetPhysicalDeviceProperties2ExtensionName}},
 		{{vk::KHRSurfaceExtensionName}},
-		{{vk::KHRWin32SurfaceExtensionName}},
 		{{vk::NVExternalMemoryCapabilitiesExtensionName}},
+#if defined(XR_USE_PLATFORM_WIN32)
+		{{vk::KHRWin32SurfaceExtensionName}},
+#endif
 	});
 	SUPPRESS_DEPRECATED_END
 
@@ -52,18 +54,20 @@ std::vector<cgpu::Device::CapabilityDesc> cvr::getSupportedVRGPUCaps(const cgpu:
 		{{vk::KHRCreateRenderpass2ExtensionName}},
 		{{vk::KHRDedicatedAllocationExtensionName}},
 		{{vk::KHRExternalFenceExtensionName}},
-		{{vk::KHRExternalFenceWin32ExtensionName}},
 		{{vk::KHRExternalMemoryExtensionName}},
-		{{vk::KHRExternalMemoryWin32ExtensionName}},
 		{{vk::KHRExternalSemaphoreExtensionName}},
-		{{vk::KHRExternalSemaphoreWin32ExtensionName}},
 		{{vk::KHRGetMemoryRequirements2ExtensionName}},
 		{{vk::KHRMaintenance1ExtensionName}},
 		{{vk::KHRMaintenance2ExtensionName}},
 		{{vk::KHRMultiviewExtensionName}},
 		{{vk::KHRSwapchainExtensionName}},
 		{{vk::KHRTimelineSemaphoreExtensionName}},
+#if defined(XR_USE_PLATFORM_WIN32)
+		{{vk::KHRExternalFenceWin32ExtensionName}},
+		{{vk::KHRExternalMemoryWin32ExtensionName}},
+		{{vk::KHRExternalSemaphoreWin32ExtensionName}},
 		{{vk::KHRWin32KeyedMutexExtensionName}},
+#endif
 	});
 	SUPPRESS_DEPRECATED_END
 
