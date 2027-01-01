@@ -13,7 +13,7 @@ cbuffer Parameters
 struct VIn
 {
 	uint vertex_index: SV_VulkanVertexID;
-	uint viewIndex : SV_ViewID;
+	uint view_index : SV_ViewID;
 };
 
 struct V2F
@@ -34,7 +34,7 @@ V2F main(VIn input)
 	float4 world_position = mul(u_m_matrix, float4(u_positions[input.vertex_index], 1.0));
 
 	V2F output;
-	output.raster_position = mul(u_vp_matrix[input.viewIndex], world_position);
+	output.raster_position = mul(u_vp_matrix[input.view_index], world_position);
 	output.position = world_position.xyz;
 	output.tex_coord = u_tex_coords[input.vertex_index];
 	return output;
